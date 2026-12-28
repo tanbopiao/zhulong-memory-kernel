@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+raw/
+journal.jsonl
+sync.log
+receipts/
+data/
