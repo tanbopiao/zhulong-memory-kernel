@@ -7,7 +7,7 @@
 烛龙记忆内核是一个总名，涵盖两个组件：
 
 - **烛龙内核（FMK，联邦记忆内核）**：可信账本层——append-only 账本、prev-hash 链式指纹、K=3 租户门、原文不出域滑窗、时序出域门、断联降级；
-- **紫府插件（接入层）**：外部智能体（Claude Code、Codex 等）接入记忆，事件流按时间窗读取（另仓发布）。
+- **紫府插件（接入层）**：外部智能体（Claude Code、Codex 等）接入记忆，事件流按时间窗读取（另仓发布）；经桥接件 `zifu_fmk_bridge` 把事件流提纯同步进 FMK 账本。
 
 代码标识保持 `FMK` 不变；对外展示用「烛龙内核 / 烛龙记忆内核」。
 
@@ -43,12 +43,30 @@
 ```bash
 git clone https://github.com/tanbopiao/zhulong-memory-kernel.git
 cd zhulong-memory-kernel
-python3 fmk_selftest.py          # 原八组断言
-python3 fmk_temporal_selftest.py # 时序 12 断言
-python3 fmk_quad_selftest.py     # 四维 8 断言（含前两套复跑）
+python3 fmk_selftest.py              # 原八组断言
+python3 fmk_temporal_selftest.py     # 时序 12 断言
+python3 fmk_quad_selftest.py         # 四维 8 断言（含前两套复跑）
+python3 zifu_fmk_bridge_selftest.py  # 紫府桥接 9 断言（含前三套复跑）
 ```
 
-三套自测共 28 断言，全绿即验证通过。
+四套自测共 37 断言，全绿即验证通过。桥接自测的集成段（真实联调）需环境变量 `ZIFU_MM_DIR` 指向紫府 `memory_machine.py` 所在目录，未设置时自动跳过、其余断言照常执行。
+
+## 紫府接入层桥接
+
+`zifu_fmk_bridge` 把紫府事件流按时间窗同步进 FMK 可信账本：
+
+- 紫府事件 → FMK 提纯条目：实体映射为身份标识、payload 提炼陈述、证据指针指向事件指纹；
+- 全程走 `append_record` 唯一写入口，不旁路写 journal；
+- 幂等：同一事件指纹只入账一次；
+- 出域仍过 FMK 三道门，桥接不加宽口径（自测 ⑤c/⑤d 实证）。
+
+```python
+import zifu_fmk_bridge as br
+
+events = zifu_read_events(since_ts=...)   # 紫府 read_events 时间窗读回
+result = br.sync_zifu_events(events, seen_path="seen_zifu.json")
+# result = {"synced": [...], "skipped": [...]}
+```
 
 ```python
 import fmk_kernel as k
